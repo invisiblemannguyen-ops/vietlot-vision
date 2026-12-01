@@ -47,6 +47,13 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+// Ép kiểu lỏng để không vỡ build nếu hai hằng số này được khai báo với khóa cố định
+const REGION_NAME = REGION_LABELS as unknown as Record<string, string>;
+const SCHEDULE = SCHEDULE_BY_DAY as unknown as Record<
+  string,
+  { id: string; name: string; region: string; drawTime?: string }[]
+>;
+
 // Ánh xạ mã miền giữa Giao diện ('MB', 'MT', 'MN') và CSDL Supabase
 const REGION_MAP: Record<RegionId, string[]> = {
   MB: ["MB", "BAC", "XSMB"],
@@ -111,7 +118,7 @@ export default function App() {
   const allowedRegions = REGION_MAP[selectedRegion] || [selectedRegion];
 
   // Đài mở thưởng hôm nay
-  const scheduledForToday = (SCHEDULE_BY_DAY[todayName] || []).filter((s) => allowedRegions.includes(s.region));
+  const scheduledForToday = (SCHEDULE[todayName] || []).filter((s) => allowedRegions.includes(s.region));
 
   let stationsInRegion = (app.stations || []).filter((s) => {
     const isRegionMatch = allowedRegions.includes(s.region) || allowedRegions.includes(s.region?.toUpperCase());
@@ -133,7 +140,7 @@ export default function App() {
   // ----- Kỳ quay hiển thị ở tab Kết Quả (có ghi rõ ngày, đổi kỳ đúng giờ chốt của từng miền) -----
   const resultDate = useMemo(() => getResultDate(selectedRegion, vn), [selectedRegion, vn]);
   const resultDayName = WEEKDAYS[weekdayOf(resultDate)];
-  const resultStations = (SCHEDULE_BY_DAY[resultDayName] || [])
+  const resultStations = (SCHEDULE[resultDayName] || [])
     .filter((s) => allowedRegions.includes(s.region))
     .map((s) => ({ id: s.id, name: s.name, dbId: resolveStationId(s, dbStations) }));
   const stationKey = resultStations.map((s) => s.dbId).join(",");
@@ -266,7 +273,7 @@ export default function App() {
           </div>
 
           <span className="text-xs sm:text-sm font-bold text-sky-400 whitespace-nowrap">
-            [{REGION_LABELS[selectedRegion] || selectedRegion}]
+            [{REGION_NAME[selectedRegion] || selectedRegion}]
           </span>
         </header>
 
@@ -349,7 +356,7 @@ export default function App() {
                       <div className="text-right">
                         <h2 className="text-sm font-bold text-white">{selectedStation.name}</h2>
                         <p className="text-[11px] text-sky-400">
-                          {REGION_LABELS[selectedStation.region] || selectedStation.region}
+                          {REGION_NAME[selectedStation.region] || selectedStation.region}
                         </p>
                       </div>
                     </div>
@@ -411,7 +418,7 @@ export default function App() {
                 <div className="flex items-center justify-between gap-2 border-b border-white/5 pb-2">
                   <h2 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-sky-400" />
-                    KẾT QUẢ NGÀY {formatVi(resultDate)} ({resultDayName} - {REGION_LABELS[selectedRegion]})
+                    KẾT QUẢ NGÀY {formatVi(resultDate)} ({resultDayName} - {REGION_NAME[selectedRegion]})
                   </h2>
                   <span className="shrink-0 text-[11px] text-emerald-400 font-semibold">
                     {resultStations.length} Đài mở thưởng
