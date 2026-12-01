@@ -1,6 +1,6 @@
 // Lớp truy cập dữ liệu mới (đọc thẳng các bảng đã đồng bộ ở Supabase).
-// LƯU Ý: nếu file "@/lib/supabase" của bạn export client với tên khác "supabase", chỉ cần sửa dòng import này.
-import { supabase } from "@/lib/supabase";
+// Tự tìm Supabase client trong "@/lib/supabase" dù file đó export tên `supabase`, `client` hay `default`.
+import * as sbModule from "@/lib/supabase";
 import type { Cat, Hits } from "@/lib/simRoi";
 
 export interface PrizeBoard {
@@ -30,6 +30,15 @@ export interface EvaluationRow {
   draw_date: string;
   predicted: PredictionSet;
   hits: Hits;
+}
+
+function db(): any {
+  const m = sbModule as any;
+  const c = m["supabase"] ?? m["default"] ?? m["client"];
+  if (!c || typeof c.from !== "function") {
+    throw new Error("Không tìm thấy Supabase client trong '@/lib/supabase'");
+  }
+  return c;
 }
 
 const digits = (v: unknown): string => String(v ?? "").replace(/[^0-9]/g, "");
@@ -70,7 +79,7 @@ export function boardFromRaw(drawDate: string, special: string, raw: string[], i
 
 export async function fetchPrizeBoard(stationId: string, dateIso: string, isMB: boolean): Promise<PrizeBoard | null> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from("draw_results")
       .select("draw_date, special_prize, all_prizes")
       .eq("station_id", stationId)
@@ -93,7 +102,7 @@ const firstStr = (v: unknown): string | null => (Array.isArray(v) && v.length > 
 /** Dự đoán do database (thuật toán decay + tự học) tạo ra cho kỳ quay `dateIso`. */
 export async function fetchPrediction(stationId: string, dateIso: string): Promise<PredictionSet | null> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from("predictions")
       .select(
         "predicted_bao_lo_2d, predicted_bao_lo_3d, predicted_xien_2, predicted_xien_3, predicted_xien_truot, predicted_dau_duoi, predicted_doc_dac, created_at"
@@ -121,7 +130,7 @@ export async function fetchPrediction(stationId: string, dateIso: string): Promi
 /** Các kỳ đã được chấm (dự đoán vs kết quả thật), trả về theo thứ tự cũ -> mới. */
 export async function fetchEvaluations(stationId: string, limit = 120): Promise<EvaluationRow[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from("prediction_evaluations")
       .select("draw_date, predicted, hits")
       .eq("station_id", stationId)
