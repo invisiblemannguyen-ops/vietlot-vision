@@ -1,4 +1,4 @@
-import type { RegionId } from "@/components/Sidebar";
+import type { RegionId } from "@/lib/regions";
 
 /** Toàn bộ logic ngày/giờ của web đều tính theo giờ Việt Nam, không phụ thuộc múi giờ của máy người dùng. */
 export const VN_TZ = "Asia/Ho_Chi_Minh";

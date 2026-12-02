@@ -1,6 +1,5 @@
-// Lớp truy cập dữ liệu mới (đọc thẳng các bảng đã đồng bộ ở Supabase).
-// Tự tìm Supabase client trong "@/lib/supabase" dù file đó export tên `supabase`, `client` hay `default`.
-import * as sbModule from "@/lib/supabase";
+// Đọc dữ liệu đã được scraper và database tính sẵn (kết quả, dự đoán, kết quả chấm).
+import { supabase } from "@/lib/supabase";
 import type { Cat, Hits } from "@/lib/simRoi";
 
 export interface PrizeBoard {
@@ -30,15 +29,6 @@ export interface EvaluationRow {
   draw_date: string;
   predicted: PredictionSet;
   hits: Hits;
-}
-
-function db(): any {
-  const m = sbModule as any;
-  const c = m["supabase"] ?? m["default"] ?? m["client"];
-  if (!c || typeof c.from !== "function") {
-    throw new Error("Không tìm thấy Supabase client trong '@/lib/supabase'");
-  }
-  return c;
 }
 
 const digits = (v: unknown): string => String(v ?? "").replace(/[^0-9]/g, "");
@@ -77,21 +67,26 @@ export function boardFromRaw(drawDate: string, special: string, raw: string[], i
   };
 }
 
-export async function fetchPrizeBoard(stationId: string, dateIso: string, isMB: boolean): Promise<PrizeBoard | null> {
+export async function fetchPrizeBoard(
+  stationId: string,
+  dateIso: string,
+  isMB: boolean
+): Promise<{ board: PrizeBoard | null; error: string | null }> {
   try {
-    const { data, error } = await db()
+    const { data, error } = await supabase
       .from("draw_results")
       .select("draw_date, special_prize, all_prizes")
       .eq("station_id", stationId)
       .eq("draw_date", dateIso)
       .limit(1);
-    if (error || !data || data.length === 0) return null;
+    if (error) return { board: null, error: error.message };
+    if (!data || data.length === 0) return { board: null, error: null };
     const row = data[0] as any;
     const rawList = row?.all_prizes?.raw_prizes;
     const raw: string[] = Array.isArray(rawList) ? rawList.map((x: unknown) => digits(x)) : [];
-    return boardFromRaw(String(row.draw_date ?? dateIso), digits(row.special_prize), raw, isMB);
-  } catch {
-    return null;
+    return { board: boardFromRaw(String(row.draw_date ?? dateIso), digits(row.special_prize), raw, isMB), error: null };
+  } catch (e) {
+    return { board: null, error: e instanceof Error ? e.message : "Lỗi không xác định" };
   }
 }
 
@@ -102,7 +97,7 @@ const firstStr = (v: unknown): string | null => (Array.isArray(v) && v.length > 
 /** Dự đoán do database (thuật toán decay + tự học) tạo ra cho kỳ quay `dateIso`. */
 export async function fetchPrediction(stationId: string, dateIso: string): Promise<PredictionSet | null> {
   try {
-    const { data, error } = await db()
+    const { data, error } = await supabase
       .from("predictions")
       .select(
         "predicted_bao_lo_2d, predicted_bao_lo_3d, predicted_xien_2, predicted_xien_3, predicted_xien_truot, predicted_dau_duoi, predicted_doc_dac, created_at"
@@ -130,7 +125,7 @@ export async function fetchPrediction(stationId: string, dateIso: string): Promi
 /** Các kỳ đã được chấm (dự đoán vs kết quả thật), trả về theo thứ tự cũ -> mới. */
 export async function fetchEvaluations(stationId: string, limit = 120): Promise<EvaluationRow[]> {
   try {
-    const { data, error } = await db()
+    const { data, error } = await supabase
       .from("prediction_evaluations")
       .select("draw_date, predicted, hits")
       .eq("station_id", stationId)
@@ -177,42 +172,4 @@ export function formatPrediction(cat: Cat, p: PredictionSet | null): string {
     default:
       return "-";
   }
-}
-
-// ---------- Khớp mã đài giữa lịch quay trên web và bảng stations ở database ----------
-const normalize = (s: string): string =>
-  (s || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
-
-const ALIAS: Record<string, string> = {
-  HOCHIMINH: "TPHCM",
-  HCM: "TPHCM",
-  DACLAC: "DAKLAK",
-  DAKLAC: "DAKLAK",
-  DACNONG: "DAKNONG",
-  THUATHIENHUE: "TTHUE",
-  HUE: "TTHUE",
-  BARIAVUNGTAU: "VUNGTAU",
-};
-
-export function resolveStationId(
-  st: { id: string; name?: string },
-  dbStations: { id: string; name: string }[]
-): string {
-  const byNorm = new Map<string, string>();
-  dbStations.forEach((s) => byNorm.set(normalize(s.id), s.id));
-  const candidates = [normalize(st.id), normalize(st.name || "")].filter(Boolean);
-  for (const c of candidates) {
-    if (byNorm.has(c)) return byNorm.get(c) as string;
-    const a = ALIAS[c];
-    if (a && byNorm.has(a)) return byNorm.get(a) as string;
-  }
-  const byName = dbStations.find((s) => normalize(s.name) === normalize(st.name || ""));
-  if (byName) return byName.id;
-  return candidates[0] || st.id;
 }
