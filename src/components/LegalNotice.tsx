@@ -1,4 +1,4 @@
-import { Modal } from "@/components/AppModal";
+import { AppModal } from "@/components/AppModal";
 import { ShieldAlert } from "lucide-react";
 
 /** Điền email/kênh liên hệ của chủ dự án (để trống thì mục liên hệ sẽ không hiển thị). */
@@ -95,9 +95,9 @@ function LegalBody() {
 
 export function LegalModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} title="Tuyên bố miễn trừ trách nhiệm & Điều khoản sử dụng">
+    <AppModal open={open} onClose={onClose} title="Tuyên bố miễn trừ trách nhiệm & Điều khoản sử dụng">
       <LegalBody />
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -132,15 +132,12 @@ export function ConsentGate({ onAccept, onReadMore }: { onAccept: () => void; on
   );
 }
 
-/** Dòng nhắc cố định ở cuối trang. */
+/** Dòng nhắc gọn ở thanh dưới cùng (hai dòng chữ nhỏ, bấm để mở tuyên bố đầy đủ). */
 export function LegalFooter({ onOpen }: { onOpen: () => void }) {
   return (
-    <div className="mt-2 border-t border-white/5 pt-3 pb-16 text-center text-[10px] leading-relaxed text-slate-500">
-      Website thống kê, chỉ mang tính tham khảo. Không bán vé, không nhận cược, không bảo đảm trúng thưởng. Kết quả chính
-      thức do công ty xổ số kiến thiết công bố.{" "}
-      <button onClick={onOpen} className="font-semibold text-sky-400 underline underline-offset-2">
-        Tuyên bố miễn trừ trách nhiệm
-      </button>
-    </div>
+    <button onClick={onOpen} className="min-w-0 flex-1 text-left text-[10px] leading-tight text-slate-500">
+      <span className="block truncate">Website thống kê, chỉ tham khảo. Không bán vé, không nhận cược.</span>
+      <span className="font-semibold text-sky-400 underline underline-offset-2">Tuyên bố miễn trừ trách nhiệm</span>
+    </button>
   );
 }
