@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
 
-interface ModalProps {
+interface AppModalProps {
   open: boolean;
   onClose: () => void;
   title: string;
   children: any;
 }
 
-export function Modal({ open, onClose, title, children }: ModalProps) {
+export function AppModal({ open, onClose, title, children }: AppModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
