@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
 export function Spinner({ className = "" }: { className?: string }) {
   return <Loader2 className={`animate-spin ${className}`} />;
 }
 
-export function FullPageLoader({ label = "Loading..." }: { label?: string }) {
+export function FullPageLoader({ label = "Đang tải..." }: { label?: string }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-ink-950">
       <div className="flex flex-col items-center gap-3">
@@ -27,7 +28,7 @@ export function ErrorState({
       <p className="text-sm text-rose-300">{message}</p>
       {onRetry && (
         <button className="btn-secondary" onClick={onRetry}>
-          Try again
+          Thử lại
         </button>
       )}
     </div>
@@ -42,8 +43,8 @@ export function EmptyState({
 }: {
   title: string;
   subtitle?: string;
-  icon?: React.ReactNode;
-  action?: React.ReactNode;
+  icon?: ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <div className="card flex flex-col items-center gap-3 p-10 text-center">
