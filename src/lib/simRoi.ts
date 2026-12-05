@@ -1,14 +1,7 @@
 /**
- * ROI GIẢ LẬP (điểm ảo, không phải tiền thật).
- *
- * Mỗi đài mỗi kỳ có 100 điểm giả lập:
- *  - 50 điểm đặt vào Xiên Trượt. Nếu trúng thu về 100 điểm => hòa vốn cả kỳ.
- *  - 50 điểm còn lại chia cho 6 hạng mục (bao lô 2D, 3D, xiên 2, xiên 3, đầu đuôi, độc đắc)
- *    theo tỷ lệ trúng lịch sử của từng hạng mục (có làm mượt về mức ngẫu nhiên khi ít dữ liệu).
- *  - Tỷ lệ trả thưởng giả định = 1 / xác suất đoán ngẫu nhiên, nên một người đoán bừa có ROI kỳ vọng ~0%.
- *    Xác suất phụ thuộc cơ cấu giải: Miền Bắc (27 lô, 23 số 3 chữ số, 5 số đầu-đuôi)
- *    khác Miền Trung/Miền Nam (18 lô, 17 số 3 chữ số, 2 số đầu-đuôi).
- *  Đây là mô hình minh họa thống kê, KHÔNG phải tỷ lệ trả thưởng của bất kỳ đơn vị nào.
+ * ROI GIẢ LẬP (xu ảo, không phải tiền thật).
+ * Mỗi đài mỗi kỳ có 1.000 xu ảo, chia theo bảng cố định dưới đây và trả thưởng theo hệ số giả định.
+ * Miền Bắc và Miền Trung/Miền Nam dùng hai bảng khác nhau.
  */
 
 export type Cat =
@@ -21,8 +14,6 @@ export type Cat =
   | "doc_dac";
 
 export const ALL_CATS: Cat[] = ["bao_lo_2d", "bao_lo_3d", "xien_2", "xien_3", "xien_truot", "dau_duoi", "doc_dac"];
-/** 6 hạng mục chia chung 50 điểm theo tỷ lệ trúng (không gồm xiên trượt). */
-export const SPLIT_CATS: Cat[] = ["bao_lo_2d", "bao_lo_3d", "xien_2", "xien_3", "dau_duoi", "doc_dac"];
 
 export const CAT_LABEL: Record<Cat, string> = {
   bao_lo_2d: "Bao lô 2 số",
@@ -34,41 +25,37 @@ export const CAT_LABEL: Record<Cat, string> = {
   doc_dac: "Độc đắc",
 };
 
-export const BANK = 100;
-export const HEDGE_STAKE = 50;
-export const HEDGE_PAYOUT = 100; // trúng xiên trượt thu về đủ 100 điểm = hòa vốn
-const PRIOR_K = 20; // số "kỳ ảo" kéo tỷ lệ trúng về mức ngẫu nhiên khi dữ liệu còn ít
+/** Vốn giả lập mỗi đài mỗi kỳ. */
+export const BANK = 1000;
+/** ROI chỉ tính cho các kỳ quay từ ngày này trở đi (các kỳ trước coi như đã reset về 0). */
+export const ROI_START_DATE = "2026-12-03";
+/** Số kỳ gần nhất dùng để tính ROI trung bình. */
+export const ROI_WINDOW = 10;
 
 export type RegionGroup = "MB" | "MNMT";
 export const regionGroup = (region: string): RegionGroup => (region === "MB" ? "MB" : "MNMT");
 
-const LOTS: Record<RegionGroup, { n2: number; n3: number; dd: number }> = {
-  MB: { n2: 27, n3: 23, dd: 5 }, // 27 lô, 23 số 3 chữ số, Đb + 4 giải bảy
-  MNMT: { n2: 18, n3: 17, dd: 2 }, // 18 lô, 17 số 3 chữ số, Đb + giải tám
+/** Số xu đặt cho từng hạng mục (mỗi bảng cộng đúng 1.000). */
+export const STAKES: Record<RegionGroup, Record<Cat, number>> = {
+  MNMT: { xien_truot: 648, bao_lo_2d: 234, xien_2: 45, dau_duoi: 26, bao_lo_3d: 34, xien_3: 9, doc_dac: 4 },
+  MB: { xien_truot: 479, bao_lo_2d: 324, xien_2: 70, dau_duoi: 60, bao_lo_3d: 46, xien_3: 19, doc_dac: 2 },
 };
 
-export function baselineProb(g: RegionGroup): Record<Cat, number> {
-  const L = LOTS[g];
-  const p2 = 1 - Math.pow(0.99, L.n2);
-  return {
-    bao_lo_2d: p2,
-    bao_lo_3d: 1 - Math.pow(0.999, L.n3),
-    xien_2: p2 * p2,
-    xien_3: p2 * p2 * p2,
-    xien_truot: Math.pow(1 - p2, 4),
-    dau_duoi: 1 - Math.pow(0.99, L.dd),
-    doc_dac: 0.001,
-  };
-}
+/** Hệ số "1 ăn X": trúng thì thu về điểm đặt × X, trượt thì mất. */
+export const PAYOUT: Record<RegionGroup, Record<Cat, number>> = {
+  MNMT: { xien_truot: 2.0, bao_lo_2d: 5.5, xien_2: 29, dau_duoi: 49.5, bao_lo_3d: 57.0, xien_3: 160.0, doc_dac: 975 },
+  MB: { xien_truot: 2.5, bao_lo_2d: 3.65, xien_2: 17.0, dau_duoi: 19.8, bao_lo_3d: 42.0, xien_3: 65.0, doc_dac: 975.0 },
+};
 
-export function payoutMultiplier(g: RegionGroup): Record<Cat, number> {
-  const p = baselineProb(g);
-  const m = {} as Record<Cat, number>;
-  ALL_CATS.forEach((c) => {
-    m[c] = 1 / p[c];
-  });
-  m.xien_truot = HEDGE_PAYOUT / HEDGE_STAKE;
-  return m;
+export type Hits = Partial<Record<Cat, boolean | null>>;
+
+export interface Settlement {
+  stakes: Record<Cat, number>;
+  returns: Record<Cat, number>;
+  total: number;
+  roiPct: number;
+  hit: number;
+  evaluated: number;
 }
 
 const zero = (): Record<Cat, number> => ({
@@ -81,60 +68,10 @@ const zero = (): Record<Cat, number> => ({
   doc_dac: 0,
 });
 
-export type Hits = Partial<Record<Cat, boolean | null>>;
-
-export interface WinStats {
-  n: Record<Cat, number>;
-  w: Record<Cat, number>;
-}
-
-export const emptyStats = (): WinStats => ({ n: zero(), w: zero() });
-
-export function addHits(s: WinStats, h: Hits): void {
-  ALL_CATS.forEach((c) => {
-    const v = h[c];
-    if (v === true || v === false) {
-      s.n[c] += 1;
-      if (v) s.w[c] += 1;
-    }
-  });
-}
-
-export function statsFrom(list: { hits: Hits }[]): WinStats {
-  const s = emptyStats();
-  list.forEach((e) => addHits(s, e.hits));
-  return s;
-}
-
-export function smoothedRate(s: WinStats, g: RegionGroup, c: Cat): number {
-  const p = baselineProb(g)[c];
-  return (s.w[c] + PRIOR_K * p) / (s.n[c] + PRIOR_K);
-}
-
-export function allocate(g: RegionGroup, s: WinStats): Record<Cat, number> {
-  const rates = SPLIT_CATS.map((c) => smoothedRate(s, g, c));
-  const sum = rates.reduce((a, b) => a + b, 0);
-  const out = zero();
-  SPLIT_CATS.forEach((c, i) => {
-    out[c] = ((BANK - HEDGE_STAKE) * rates[i]) / sum;
-  });
-  out.xien_truot = HEDGE_STAKE;
-  return out;
-}
-
-export interface Settlement {
-  stakes: Record<Cat, number>;
-  returns: Record<Cat, number>;
-  total: number;
-  roiPct: number;
-  hit: number;
-  evaluated: number;
-}
-
-/** Quyết toán một kỳ. Hạng mục chưa có dự đoán/kết quả (null) được hoàn lại điểm cược. */
-export function settle(g: RegionGroup, s: WinStats, hits: Hits): Settlement {
-  const stakes = allocate(g, s);
-  const mult = payoutMultiplier(g);
+/** Quyết toán một kỳ. Hạng mục chưa có dự đoán/kết quả (null) được hoàn lại số xu đã đặt. */
+export function settle(g: RegionGroup, hits: Hits): Settlement {
+  const stakes = { ...STAKES[g] };
+  const mult = PAYOUT[g];
   const returns = zero();
   let total = 0;
   let hit = 0;
@@ -156,25 +93,24 @@ export function settle(g: RegionGroup, s: WinStats, hits: Hits): Settlement {
   return { stakes, returns, total, roiPct: ((total - BANK) / BANK) * 100, hit, evaluated };
 }
 
-/** ROI trung bình của N kỳ gần nhất, mỗi kỳ chia điểm bằng tỷ lệ trúng của các kỳ TRƯỚC nó (không nhìn trước). */
+/** ROI trung bình của `lastN` kỳ gần nhất tính từ ROI_START_DATE. Chưa có kỳ nào thì ROI = 0. */
 export function simulateHistory(
   g: RegionGroup,
-  evalsAsc: { hits: Hits }[],
-  lastN = 30
-): { draws: number; roiPct: number | null } {
-  const stats = emptyStats();
-  const rows: Settlement[] = [];
-  evalsAsc.forEach((e) => {
-    rows.push(settle(g, stats, e.hits));
-    addHits(stats, e.hits);
-  });
-  const tail = rows.slice(-lastN);
-  if (tail.length === 0) return { draws: 0, roiPct: null };
-  return { draws: tail.length, roiPct: tail.reduce((a, r) => a + r.roiPct, 0) / tail.length };
+  evalsAsc: { draw_date: string; hits: Hits }[],
+  lastN: number = ROI_WINDOW
+): { draws: number; roiPct: number } {
+  const counted = evalsAsc.filter((e) => e.draw_date >= ROI_START_DATE).slice(-lastN);
+  if (counted.length === 0) return { draws: 0, roiPct: 0 };
+  const rois = counted.map((e) => settle(g, e.hits).roiPct);
+  return { draws: counted.length, roiPct: rois.reduce((a, b) => a + b, 0) / rois.length };
 }
 
 export function formatPct(x: number): string {
   const sign = x > 0 ? "+" : "";
   const v = Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(1);
   return `${sign}${v}%`;
+}
+
+export function formatCoin(n: number): string {
+  return Math.round(n).toLocaleString("vi-VN");
 }
