@@ -1,6 +1,6 @@
 import { PrizeTable } from "@/components/PrizeTable";
 import { formatPrediction, type EvaluationRow, type PredictionSet, type PrizeBoard } from "@/lib/resultsApi";
-import { ALL_CATS, CAT_LABEL, formatPct, type Settlement } from "@/lib/simRoi";
+import { ALL_CATS, BANK, CAT_LABEL, ROI_START_DATE, ROI_WINDOW, formatCoin, formatPct, type Settlement } from "@/lib/simRoi";
 import { formatVi } from "@/lib/vnClock";
 
 export interface StationResult {
@@ -12,7 +12,7 @@ export interface StationResult {
   evaluation: EvaluationRow | null;
   fallbackPrediction: PredictionSet | null;
   settlement: Settlement | null;
-  history: { draws: number; roiPct: number | null } | null;
+  history: { draws: number; roiPct: number };
 }
 
 const roiTone = (x: number) => (x > 0 ? "text-emerald-400" : x < 0 ? "text-rose-400" : "text-slate-300");
@@ -35,11 +35,12 @@ export function ResultTablePanel({ result, isMB, debug }: { result: StationResul
   );
 }
 
-/** Khung 2: dự đoán AI của kỳ đó đối chiếu kết quả thật, kèm ROI giả lập 100 điểm. */
+/** Khung 2: dự đoán AI của kỳ đó đối chiếu kết quả thật, kèm ROI giả lập 1.000 xu ảo. */
 export function PredictionPanel({ result }: { result: StationResult }) {
   const predicted = result.evaluation?.predicted ?? result.fallbackPrediction;
   const hits = result.evaluation?.hits ?? {};
   const s = result.settlement;
+  const startVi = formatVi(ROI_START_DATE);
 
   if (!predicted) {
     return (
@@ -52,11 +53,11 @@ export function PredictionPanel({ result }: { result: StationResult }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-bold text-white">Dự đoán AI & ROI giả lập (100 điểm ảo)</h4>
+        <h4 className="text-xs font-bold text-white">Dự đoán AI & ROI giả lập ({formatCoin(BANK)} xu ảo)</h4>
         {s ? (
           <span className={`text-sm font-black ${roiTone(s.roiPct)}`}>{formatPct(s.roiPct)}</span>
         ) : (
-          <span className="text-[10px] text-slate-500">Chờ kiểm chứng</span>
+          <span className="text-[10px] text-slate-500">ROI 0% (tính từ {startVi})</span>
         )}
       </div>
 
@@ -80,10 +81,10 @@ export function PredictionPanel({ result }: { result: StationResult }) {
                 <td className={`font-bold ${h === true ? "text-emerald-400" : h === false ? "text-rose-400" : "text-slate-500"}`}>
                   {h === true ? "✓" : h === false ? "✗" : "…"}
                 </td>
-                {s && <td className="font-mono text-slate-200">{s.stakes[c].toFixed(1)}</td>}
+                {s && <td className="font-mono text-slate-200">{formatCoin(s.stakes[c])}</td>}
                 {s && (
                   <td className={`text-right font-mono ${s.returns[c] > s.stakes[c] ? "text-emerald-400 font-bold" : "text-slate-300"}`}>
-                    {s.returns[c].toFixed(1)}
+                    {formatCoin(s.returns[c])}
                   </td>
                 )}
               </tr>
@@ -96,22 +97,21 @@ export function PredictionPanel({ result }: { result: StationResult }) {
               <td>
                 {s.hit}/{s.evaluated}
               </td>
-              <td className="font-mono">100.0</td>
-              <td className="text-right font-mono">{s.total.toFixed(1)}</td>
+              <td className="font-mono">{formatCoin(BANK)}</td>
+              <td className="text-right font-mono">{formatCoin(s.total)}</td>
             </tr>
           )}
         </tbody>
       </table>
 
-      {result.history && result.history.roiPct !== null && (
-        <p className="text-[10px] text-slate-400">
-          ROI trung bình {result.history.draws} kỳ gần nhất:{" "}
-          <span className={`font-bold ${roiTone(result.history.roiPct)}`}>{formatPct(result.history.roiPct)}</span>
-        </p>
-      )}
+      <p className="text-[10px] text-slate-400">
+        ROI {ROI_WINDOW} kỳ gần nhất:{" "}
+        <span className={`font-bold ${roiTone(result.history.roiPct)}`}>{formatPct(result.history.roiPct)}</span>
+        {result.history.draws === 0 ? ` (bắt đầu tính từ ${startVi})` : ` (${result.history.draws} kỳ)`}
+      </p>
       <p className="text-[9px] leading-snug text-slate-500">
-        Điểm ảo, không phải tiền. Xiên trượt 50 điểm, trúng thu về 100 (hòa vốn); 50 điểm còn lại chia theo tỷ lệ trúng từng hạng
-        mục. Tỷ lệ trả thưởng giả định theo xác suất đoán ngẫu nhiên, khác nhau giữa Miền Bắc và Miền Trung/Miền Nam.
+        Xu ảo, không phải tiền. Mỗi kỳ giả lập {formatCoin(BANK)} xu chia theo bảng cố định; tỷ lệ trả thưởng là giả định và khác
+        nhau giữa Miền Bắc với Miền Trung/Miền Nam.
       </p>
     </div>
   );
