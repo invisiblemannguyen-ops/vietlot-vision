@@ -94,7 +94,7 @@ const strArr = (v: unknown): string[] | null =>
   Array.isArray(v) && v.length > 0 ? v.map((x) => String(x)) : null;
 const firstStr = (v: unknown): string | null => (Array.isArray(v) && v.length > 0 ? String(v[0]) : null);
 
-/** Dự đoán do database (thuật toán decay + tự học) tạo ra cho kỳ quay `dateIso`. */
+/** Dự đoán do database tính sẵn cho kỳ quay `dateIso`. */
 export async function fetchPrediction(stationId: string, dateIso: string): Promise<PredictionSet | null> {
   try {
     const { data, error } = await supabase
