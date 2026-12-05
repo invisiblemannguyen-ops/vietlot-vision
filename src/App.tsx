@@ -15,7 +15,7 @@ import {
   type PredictionSet,
 } from "@/lib/resultsApi";
 import { formatClock, formatVi, getResultDate, getVnNow, PUBLISH_TIME, weekdayOf, WEEKDAYS } from "@/lib/vnClock";
-import { formatPct, regionGroup, settle, simulateHistory, statsFrom, type Cat, type Settlement } from "@/lib/simRoi";
+import { BANK, ROI_START_DATE, ROI_WINDOW, formatCoin, formatPct, regionGroup, settle, simulateHistory, type Cat } from "@/lib/simRoi";
 import {
   ArrowLeft,
   ChevronRight,
@@ -29,7 +29,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-// 7 hạng mục dự đoán (do database tính bằng thuật toán decay + tự học, web chỉ hiển thị)
+// 7 hạng mục dự đoán (do database tính sẵn, web chỉ hiển thị)
 const PREDICTION_TYPES: { id: string; cat: Cat; title: string }[] = [
   { id: "bao_2", cat: "bao_lo_2d", title: "Bao Lô 2 Số" },
   { id: "bao_3", cat: "bao_lo_3d", title: "Bao Lô 3 Số" },
@@ -133,10 +133,9 @@ export default function App() {
           ]);
           const evaluation = evals.find((e) => e.draw_date === resultDate) ?? null;
           const fallbackPrediction = evaluation ? null : await fetchPrediction(st.id, resultDate);
-          const settlement = evaluation
-            ? settle(g, statsFrom(evals.filter((e) => e.draw_date < resultDate)), evaluation.hits)
-            : null;
-          const history = evaluation ? simulateHistory(g, evals.filter((e) => e.draw_date <= resultDate), 30) : null;
+          // ROI chỉ tính cho các kỳ từ ROI_START_DATE trở đi (trước đó coi như đã reset về 0)
+          const settlement = evaluation && resultDate >= ROI_START_DATE ? settle(g, evaluation.hits) : null;
+          const history = simulateHistory(g, evals.filter((e) => e.draw_date <= resultDate), ROI_WINDOW);
           return {
             id: st.id,
             name: st.name,
@@ -178,11 +177,9 @@ export default function App() {
     return formatPrediction(cat, dbPrediction);
   };
 
-  // Tổng hợp ROI giả lập của các đài đã được kiểm chứng trong ngày
-  const settled = results.filter((r) => r.settlement) as (StationResult & { settlement: Settlement })[];
-  const avgRoi = settled.length ? settled.reduce((a, r) => a + r.settlement.roiPct, 0) / settled.length : null;
-  const hitSum = settled.reduce((a, r) => a + r.settlement.hit, 0);
-  const evalSum = settled.reduce((a, r) => a + r.settlement.evaluated, 0);
+  // ROI giả lập: trung bình ROI_WINDOW kỳ gần nhất của các đài đang hiển thị (chưa có kỳ nào thì 0%)
+  const counted = results.filter((r) => r.history.draws > 0);
+  const avgRoi = counted.length ? counted.reduce((a, r) => a + r.history.roiPct, 0) / counted.length : 0;
 
   const handleSelectRegion = (reg: RegionId) => {
     setSelectedRegion(reg);
@@ -303,7 +300,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-4 gap-2">
+              <div className="grid min-h-0 max-h-[34rem] flex-1 grid-cols-2 grid-rows-4 gap-2">
                 {PREDICTION_TYPES.map((item, i) => {
                   const itemKey = `${selectedStation.id}_${item.id}`;
                   const isUnlocked = unlockedItems[itemKey];
@@ -355,26 +352,28 @@ export default function App() {
           {/* TAB 2: KẾT QUẢ XỔ SỐ + ĐỐI CHIẾU DỰ ĐOÁN + ROI GIẢ LẬP */}
           {activeTab === "results" && (
             <div className="flex h-full flex-col gap-2">
-              {/* Thẻ ROI giả lập (100 điểm ảo) */}
+              {/* Thẻ ROI giả lập ({BANK} xu ảo) */}
               <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-sky-500/20 bg-gradient-to-r from-sky-950/60 to-slate-900/90 px-2.5 py-1.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-400/30 bg-sky-500/20 text-sky-400">
                     <TrendingUp className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="truncate text-[11px] font-bold text-slate-200">ROI giả lập (100 điểm ảo/đài)</h4>
+                    <h4 className="truncate text-[11px] font-bold text-slate-200">
+                      ROI giả lập {ROI_WINDOW} kỳ gần nhất ({formatCoin(BANK)} xu ảo/đài)
+                    </h4>
                     <p className="truncate text-[10px] text-slate-400">
-                      {settled.length > 0 ? `Khớp ${hitSum}/${evalSum} hạng mục • ${settled.length} đài` : "Chưa có kỳ nào được kiểm chứng"}
+                      {counted.length > 0
+                        ? `Trung bình ${counted.length} đài`
+                        : `Bắt đầu tính từ ${formatVi(ROI_START_DATE)}`}
                     </p>
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <span className={`text-base font-black ${avgRoi === null ? "text-slate-500" : roiTone(avgRoi)}`}>
-                    {avgRoi === null ? "—" : formatPct(avgRoi)}
-                  </span>
+                  <span className={`text-base font-black ${roiTone(avgRoi)}`}>{formatPct(avgRoi)}</span>
                   <span className="block text-[9px] font-semibold text-emerald-400">
                     <CheckCircle2 className="mr-0.5 inline h-2.5 w-2.5" />
-                    {settled.length > 0 ? "Đã kiểm chứng" : "Chờ kiểm chứng"}
+                    {counted.length > 0 ? "Đã kiểm chứng" : "Đã đặt lại về 0"}
                   </span>
                 </div>
               </div>
