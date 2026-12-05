@@ -23,9 +23,9 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "3. Về “dự đoán” và “ROI giả lập”",
     body: [
-      "Các “dự đoán” chỉ là kết quả tính toán thống kê tần suất có trọng số theo thời gian (decay) trên dữ liệu quá khứ. Mỗi kỳ quay xổ số là ngẫu nhiên và độc lập; kết quả quá khứ không bảo đảm kết quả tương lai.",
+      "Các “dự đoán” chỉ là số liệu thống kê tần suất trên dữ liệu quá khứ. Mỗi kỳ quay xổ số là ngẫu nhiên và độc lập; kết quả quá khứ không bảo đảm kết quả tương lai.",
       "Website KHÔNG cam kết, bảo đảm hay ngụ ý khả năng trúng thưởng hoặc sinh lời. Mọi tỷ lệ trúng hiển thị chỉ là số liệu thống kê trên các kỳ đã qua.",
-      "“ROI giả lập” được tính trên điểm ảo (không phải tiền) theo mô hình giả định: tỷ lệ trả thưởng bằng nghịch đảo xác suất đoán ngẫu nhiên của từng hạng mục và khác nhau giữa Miền Bắc với Miền Trung/Miền Nam. Đây không phải tỷ lệ trả thưởng thực tế của bất kỳ đơn vị nào và không phải lời khuyên tài chính hay đầu tư.",
+      "“ROI giả lập” được tính trên xu ảo (không phải tiền) theo bảng tỷ lệ trả thưởng giả định, khác nhau giữa Miền Bắc với Miền Trung/Miền Nam. Đây không phải tỷ lệ trả thưởng thực tế của bất kỳ đơn vị nào và không phải lời khuyên tài chính hay đầu tư.",
     ],
   },
   {
@@ -114,7 +114,7 @@ export function ConsentGate({ onAccept, onReadMore }: { onAccept: () => void; on
           <li>Đây là website thống kê, chỉ để tham khảo và giải trí thông tin.</li>
           <li>Không bán vé, không nhận cược, không tổ chức hay khuyến khích đánh bạc.</li>
           <li>Dự đoán dựa trên thống kê quá khứ, không bảo đảm kết quả; xổ số là ngẫu nhiên.</li>
-          <li>ROI hiển thị là mô phỏng bằng điểm ảo, không phải tiền thật.</li>
+          <li>ROI hiển thị là mô phỏng bằng xu ảo, không phải tiền thật.</li>
           <li>Kết quả chính thức là kết quả do công ty xổ số kiến thiết công bố.</li>
           <li>Nội dung dành cho người từ đủ 18 tuổi.</li>
         </ul>
@@ -126,6 +126,12 @@ export function ConsentGate({ onAccept, onReadMore }: { onAccept: () => void; on
           className="w-full rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400 active:scale-95 transition"
         >
           Tôi từ đủ 18 tuổi, đã đọc và đồng ý
+        </button>
+        <button
+          onClick={() => window.location.replace("https://www.google.com")}
+          className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:bg-white/10 active:scale-95 transition"
+        >
+          Tôi chưa đủ 18 tuổi (thoát trang)
         </button>
       </div>
     </div>
